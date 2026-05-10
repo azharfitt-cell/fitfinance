@@ -1,0 +1,41 @@
+{
+  "name": "FitFinance — Your Money, Structured",
+  "short_name": "FitFinance",
+  "description": "Personal finance tracker for personal trainers. NGN and USD side by side.",
+  "start_url": "https://fit-finance.netlify.app/",
+  "scope": "https://fit-finance.netlify.app/",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#0d0d0d",
+  "orientation": "portrait-primary",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "https://fit-finance.netlify.app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://fit-finance.netlify.app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "NGN Tracker",
+      "short_name": "Naira",
+      "description": "Open the Nigerian business tracker",
+      "url": "https://fit-finance.netlify.app/#ngn"
+    },
+    {
+      "name": "USD Tracker",
+      "short_name": "Dollar",
+      "description": "Open the international client tracker",
+      "url": "https://fit-finance.netlify.app/#usd"
+    }
+  ]
+}

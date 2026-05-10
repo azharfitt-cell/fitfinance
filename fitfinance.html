@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>FitFinance — Your Money, Structured</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0d0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitFinance">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="FitFinance">
+<meta name="description" content="Personal finance tracker for personal trainers. NGN and USD side by side.">
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.log('SW failed:', err));
+    });
+  }
+</script>
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #c8f55a;
+    --accent2: #f5a623;
+    --accent3: #5af5c8;
+    --red: #f55a5a;
+    --blue: #5a9ef5;
+    --blue-soft: #7eb8ff;
+    --text: #f0f0f0;
+    --muted: #777;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-mono); min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
+
+  /* ── HEADER ── */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: var(--font-head); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .header-badges { display: flex; gap: 8px; align-items: center; }
+  .badge { font-size: 11px; background: var(--surface2); border: 1px solid var(--border); padding: 4px 12px; border-radius: 20px; color: var(--muted); letter-spacing: 0.08em; }
+  .badge-usd { border-color: rgba(90,158,245,0.3); color: var(--blue-soft); background: rgba(90,158,245,0.06); }
+  .save-indicator {
+    font-size: 10px; color: var(--muted); letter-spacing: 0.08em; display: flex; align-items: center; gap: 6px; transition: color 0.4s;
+  }
+  .save-indicator.saved { color: var(--accent3); }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background 0.4s; }
+  .save-indicator.saved .save-dot { background: var(--accent3); }
+  .reset-btn {
+    font-size: 10px; background: none; border: 1px solid var(--border); border-radius: 6px;
+    color: var(--muted); padding: 4px 10px; cursor: pointer; font-family: var(--font-mono);
+    letter-spacing: 0.06em; transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── CURRENCY TABS ── */
+  .currency-tabs {
+    display: flex; gap: 0; border-bottom: 1px solid var(--border);
+    padding: 0 40px; background: var(--bg); position: sticky; top: 65px; z-index: 99;
+  }
+  .tab-btn {
+    padding: 14px 28px; font-family: var(--font-head); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.06em; cursor: pointer; border: none; background: none;
+    color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all 0.2s; text-transform: uppercase;
+  }
+  .tab-btn.active-ngn { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn.active-usd { color: var(--blue-soft); border-bottom-color: var(--blue-soft); }
+  .tab-btn:hover:not(.active-ngn):not(.active-usd) { color: var(--text); }
+
+  /* ── TRACKER PANELS ── */
+  .tracker { display: none; }
+  .tracker.active { display: block; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  .section-label {
+    font-size: 10px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── TRACKER HEADER STRIP ── */
+  .tracker-header {
+    border-radius: 16px; padding: 20px 28px; margin-bottom: 32px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .tracker-header-ngn { background: rgba(200,245,90,0.04); border: 1px solid rgba(200,245,90,0.12); }
+  .tracker-header-usd { background: rgba(90,158,245,0.04); border: 1px solid rgba(90,158,245,0.12); }
+  .tracker-title { font-family: var(--font-head); font-size: 20px; font-weight: 800; }
+  .tracker-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .currency-pill {
+    font-family: var(--font-head); font-size: 28px; font-weight: 800; opacity: 0.15;
+  }
+
+  /* ── OPS COST EDITOR ── */
+  .ops-editor {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 24px; margin-bottom: 32px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .ops-editor-label { font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; flex-shrink: 0; }
+  .ops-input-wrap { display: flex; align-items: center; gap: 8px; }
+  .ops-prefix { font-size: 18px; color: var(--muted); }
+  .ops-input {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; font-family: var(--font-mono); font-size: 18px; font-weight: 500;
+    color: var(--text); width: 160px; -moz-appearance: textfield; transition: border-color 0.2s;
+  }
+  .ops-input::-webkit-outer-spin-button, .ops-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .ops-input:focus { outline: none; }
+  .ops-input-ngn:focus { border-color: var(--accent); }
+  .ops-input-usd:focus { border-color: var(--blue-soft); }
+  .ops-note { font-size: 11px; color: var(--muted); margin-left: auto; }
+  .ops-lock-badge { background: rgba(245,90,90,0.1); color: var(--red); padding: 2px 8px; border-radius: 4px; font-size: 10px; letter-spacing: 0.06em; }
+
+  /* ── ROSTER PANEL ── */
+  .roster-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 32px; margin-bottom: 40px; position: relative; overflow: hidden;
+  }
+  .roster-panel-ngn::before {
+    content: ''; position: absolute; top: -60px; right: -60px; width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(200,245,90,0.07) 0%, transparent 70%); pointer-events: none;
+  }
+  .roster-panel-usd::before {
+    content: ''; position: absolute; top: -60px; right: -60px; width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(90,158,245,0.07) 0%, transparent 70%); pointer-events: none;
+  }
+  .roster-title { font-family: var(--font-head); font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .roster-sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+
+  /* ── ADD CLIENT FORM ── */
+  .add-client-row {
+    display: grid; grid-template-columns: 1fr 160px 160px auto; gap: 12px; align-items: end; margin-bottom: 12px;
+  }
+  .multimonth-row {
+    display: none; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  }
+  .multimonth-row.visible { display: grid; }
+  .multimonth-info { font-size: 11px; color: var(--muted); margin-bottom: 16px; display: none; line-height: 1.6; }
+  .multimonth-info.visible { display: block; }
+
+  .field-group { display: flex; flex-direction: column; gap: 6px; }
+  .field-label { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+  .field-input {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; font-family: var(--font-mono); font-size: 15px; font-weight: 500;
+    color: var(--text); width: 100%; transition: border-color 0.2s; -moz-appearance: textfield;
+  }
+  .field-input::-webkit-outer-spin-button, .field-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .field-input-ngn:focus { outline: none; border-color: var(--accent); }
+  .field-input-usd:focus { outline: none; border-color: var(--blue-soft); }
+
+  .type-select {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; font-family: var(--font-mono); font-size: 13px;
+    color: var(--text); width: 100%; appearance: none; cursor: pointer; height: 46px;
+  }
+  .type-select:focus { outline: none; }
+  .type-select-ngn:focus { border-color: var(--accent); }
+  .type-select-usd:focus { border-color: var(--blue-soft); }
+
+  .add-btn {
+    border: none; border-radius: 10px; padding: 0 20px; font-family: var(--font-head); font-size: 13px;
+    font-weight: 700; cursor: pointer; white-space: nowrap; transition: opacity 0.2s; height: 46px;
+  }
+  .add-btn-ngn { background: var(--accent); color: #0d0d0d; }
+  .add-btn-usd { background: var(--blue-soft); color: #0d0d0d; }
+  .add-btn:hover { opacity: 0.85; }
+
+  /* payment type toggle */
+  .payment-toggle { display: flex; gap: 8px; margin-bottom: 16px; }
+  .toggle-btn {
+    font-size: 11px; padding: 6px 14px; border-radius: 20px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+    font-family: var(--font-mono); transition: all 0.2s;
+  }
+  .toggle-btn.active-ngn { border-color: var(--accent); color: var(--accent); background: rgba(200,245,90,0.08); }
+  .toggle-btn.active-usd { border-color: var(--blue-soft); color: var(--blue-soft); background: rgba(90,158,245,0.08); }
+
+  /* ── CLIENT LIST ── */
+  .client-list-header {
+    display: grid; grid-template-columns: 28px 1fr 150px 150px 110px 32px;
+    gap: 10px; padding: 0 14px 8px; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .client-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; min-height: 20px; }
+  .client-row {
+    display: grid; grid-template-columns: 28px 1fr 150px 150px 110px 32px;
+    gap: 10px; align-items: center;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+    animation: fadeUp 0.2s ease both;
+  }
+  .client-index { font-size: 11px; color: var(--muted); text-align: center; }
+  .client-name { font-size: 14px; font-weight: 500; }
+  .client-type-badge {
+    font-size: 10px; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em; text-align: center; white-space: nowrap;
+  }
+  .badge-flat     { background: rgba(200,245,90,0.1);  color: var(--accent);    border: 1px solid rgba(200,245,90,0.2); }
+  .badge-session  { background: rgba(245,166,35,0.1);  color: var(--accent2);   border: 1px solid rgba(245,166,35,0.2); }
+  .badge-online   { background: rgba(90,158,245,0.1);  color: var(--blue-soft); border: 1px solid rgba(90,158,245,0.2); }
+  .badge-blueprint{ background: rgba(90,245,200,0.1);  color: var(--accent3);   border: 1px solid rgba(90,245,200,0.2); }
+  .badge-multi    { background: rgba(245,90,90,0.08);  color: var(--red);       border: 1px solid rgba(245,90,90,0.15); }
+
+  .client-cash  { font-size: 14px; font-weight: 500; text-align: right; }
+  .client-spread{ font-size: 11px; color: var(--muted); text-align: right; }
+  .spread-pill  {
+    display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 4px;
+    background: rgba(245,90,90,0.08); color: var(--accent2); border: 1px solid rgba(245,166,35,0.15);
+    white-space: nowrap;
+  }
+
+  .del-btn {
+    background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted);
+    cursor: pointer; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; transition: all 0.2s; flex-shrink: 0;
+  }
+  .del-btn:hover { border-color: var(--red); color: var(--red); }
+  .client-list-empty {
+    text-align: center; padding: 28px; color: var(--muted); font-size: 13px;
+    border: 1px dashed var(--border); border-radius: 10px;
+  }
+
+  /* ── SPREAD NOTICE ── */
+  .spread-notice {
+    background: rgba(245,166,35,0.06); border: 1px solid rgba(245,166,35,0.18);
+    border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; font-size: 12px;
+    color: var(--accent2); line-height: 1.6; display: none;
+  }
+  .spread-notice.visible { display: block; }
+
+  /* ── GROSS BAR ── */
+  .gross-bar {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  }
+  .gross-label { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 4px; }
+  .gross-value { font-size: 32px; font-weight: 500; letter-spacing: -1px; }
+  .gross-value-ngn { color: var(--accent); }
+  .gross-value-usd { color: var(--blue-soft); }
+  .gross-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .gross-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+  .stat-item { text-align: right; }
+  .stat-val { font-size: 18px; font-weight: 500; }
+  .stat-lbl { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; margin-top: 2px; }
+  .health-chip { padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; border: 1px solid; }
+  .health-good { background: rgba(90,245,200,0.08); color: var(--accent3); border-color: rgba(90,245,200,0.25); }
+  .health-warn { background: rgba(245,166,35,0.08); color: var(--accent2); border-color: rgba(245,166,35,0.25); }
+  .health-bad  { background: rgba(245,90,90,0.08);  color: var(--red);     border-color: rgba(245,90,90,0.25); }
+
+  /* ── ALLOCATION ── */
+  .alloc-intro { margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+  .alloc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .alloc-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; position: relative; overflow: hidden; transition: border-color 0.2s;
+  }
+  .alloc-card:hover { border-color: #3a3a3a; }
+  .alloc-card .stripe { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 14px 14px 0 0; }
+  .stripe-ops     { background: var(--red); }
+  .stripe-pay     { background: var(--accent); }
+  .stripe-pay-usd { background: var(--blue-soft); }
+  .stripe-save    { background: var(--accent3); }
+  .stripe-invest  { background: var(--accent2); }
+  .alloc-icon { font-size: 24px; margin-bottom: 12px; }
+  .alloc-name { font-family: var(--font-head); font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .alloc-desc { font-size: 11px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+  .alloc-pct-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .pct-input {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 12px; font-family: var(--font-mono); font-size: 20px; font-weight: 500;
+    color: var(--text); width: 80px; text-align: center; -moz-appearance: textfield;
+  }
+  .pct-input::-webkit-outer-spin-button, .pct-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .pct-input-ngn:focus { outline: none; border-color: var(--accent); }
+  .pct-input-usd:focus { outline: none; border-color: var(--blue-soft); }
+  .pct-symbol { font-size: 18px; color: var(--muted); }
+  .alloc-amount { font-size: 24px; font-weight: 500; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .alloc-note { font-size: 11px; color: var(--muted); }
+  .ops-locked { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .leftover-bar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 40px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .leftover-label { font-size: 12px; color: var(--muted); }
+  .leftover-value { font-size: 22px; font-weight: 500; }
+  .leftover-positive { color: var(--accent3); }
+  .leftover-negative { color: var(--red); }
+
+  /* ── VISUAL BAR ── */
+  .breakdown-section { margin-bottom: 40px; }
+  .breakdown-bar { height: 28px; border-radius: 8px; overflow: hidden; display: flex; margin-bottom: 16px; background: var(--surface2); }
+  .bar-seg { height: 100%; transition: width 0.4s cubic-bezier(0.4,0,0.2,1); }
+  .bar-ops    { background: var(--red); }
+  .bar-pay    { background: var(--accent); }
+  .bar-pay-usd{ background: var(--blue-soft); }
+  .bar-save   { background: var(--accent3); }
+  .bar-invest { background: var(--accent2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── RULES ── */
+  .rules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 40px; }
+  .rule-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .rule-num { font-family: var(--font-head); font-size: 36px; font-weight: 800; opacity: 0.3; line-height: 1; margin-bottom: 8px; }
+  .rule-num-ngn { color: var(--accent); }
+  .rule-num-usd { color: var(--blue-soft); }
+  .rule-title { font-family: var(--font-head); font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .rule-body { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+  /* ── MONTHLY LOG ── */
+  .log-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 20px; }
+  .log-month-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 10px; }
+  .snap-btn {
+    background: var(--surface2); border-radius: 10px; padding: 0 18px; font-family: var(--font-head); font-size: 12px;
+    font-weight: 700; cursor: pointer; white-space: nowrap; height: 46px; transition: all 0.2s; letter-spacing: 0.04em;
+  }
+  .snap-btn-ngn { border: 1px solid var(--accent); color: var(--accent); }
+  .snap-btn-ngn:hover { background: rgba(200,245,90,0.08); }
+  .snap-btn-usd { border: 1px solid var(--blue-soft); color: var(--blue-soft); }
+  .snap-btn-usd:hover { background: rgba(90,158,245,0.08); }
+
+  .log-header-row {
+    display: grid; grid-template-columns: 90px 1fr 140px 130px 120px 110px 32px;
+    gap: 10px; padding: 0 16px 8px; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .log-item {
+    display: grid; grid-template-columns: 90px 1fr 140px 130px 120px 110px 32px;
+    gap: 10px; align-items: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; font-size: 12px; margin-bottom: 6px; animation: fadeUp 0.2s ease both;
+  }
+  .log-total {
+    display: grid; grid-template-columns: 90px 1fr 140px 130px 120px 110px 32px;
+    gap: 10px; padding: 14px 16px; font-size: 12px; font-weight: 500;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; margin-top: 4px;
+  }
+  .log-total-label { color: var(--muted); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; border: 1px dashed var(--border); border-radius: 12px; }
+
+  /* ── USD ARRIVAL ── */
+  .arrival-row {
+    display: none; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;
+    background: rgba(90,158,245,0.04); border: 1px solid rgba(90,158,245,0.15);
+    border-radius: 10px; padding: 14px;
+  }
+  .arrival-row.visible { display: grid; }
+  .arrival-note { font-size: 11px; color: var(--blue-soft); line-height: 1.6; margin-bottom: 12px; }
+
+  /* ── DIVIDER ── */
+  .section-divider {
+    border: none; border-top: 1px solid var(--border); margin: 48px 0;
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 720px) {
+    .header { padding: 16px 20px; }
+    .currency-tabs { padding: 0 16px; }
+    .container { padding: 24px 16px 60px; }
+    .add-client-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .add-client-row .add-btn { grid-column: span 2; }
+    .alloc-grid { grid-template-columns: 1fr; }
+    .rules-grid { grid-template-columns: 1fr; }
+    .client-list-header { display: none; }
+    .client-row { grid-template-columns: 24px 1fr auto auto 28px; }
+    .log-header-row, .log-item, .log-total { grid-template-columns: 70px 1fr 110px 100px 32px; }
+    .log-item > *:nth-child(5), .log-item > *:nth-child(6),
+    .log-header-row > *:nth-child(5), .log-header-row > *:nth-child(6),
+    .log-total > *:nth-child(5), .log-total > *:nth-child(6) { display: none; }
+    .multimonth-row { grid-template-columns: 1fr; }
+    .arrival-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">Fit<span>Finance</span></div>
+  <div class="header-badges">
+    <div class="save-indicator" id="save-indicator">
+      <div class="save-dot"></div>
+      <span id="save-label">AUTO-SAVE ON</span>
+    </div>
+    <button class="reset-btn" onclick="exportData()" style="border-color:var(--accent3); color:var(--accent3);">↓ EXPORT</button>
+    <label class="reset-btn" style="border-color:var(--accent2); color:var(--accent2); cursor:pointer;">
+      ↑ IMPORT<input type="file" accept=".json" onchange="importData(event)" style="display:none;">
+    </label>
+    <button class="reset-btn" onclick="resetAll()">RESET ALL</button>
+    <div class="badge">₦ Naira</div>
+    <div class="badge badge-usd">$ USD</div>
+  </div>
+</div>
+
+<!-- CURRENCY TABS -->
+<div class="currency-tabs">
+  <button class="tab-btn active-ngn" onclick="switchTab('ngn')">₦ Naira — Nigerian Business</button>
+  <button class="tab-btn" onclick="switchTab('usd')">$ USD — Online / International</button>
+</div>
+
+<!-- ══════════════════════════════════ NGN TRACKER ══════════════════════════════════ -->
+<div class="tracker active" id="tracker-ngn">
+<div class="container">
+
+  <div class="tracker-header tracker-header-ngn">
+    <div>
+      <div class="tracker-title">Nigerian Business — ₦ Naira</div>
+      <div class="tracker-sub">In-person clients · local flat-rate · per-session · upfront multi-month</div>
+    </div>
+    <div class="currency-pill">₦</div>
+  </div>
+
+  <!-- OPS EDITOR -->
+  <div class="section-label">00 — Fixed Operating Costs</div>
+  <div class="ops-editor">
+    <div class="ops-editor-label">Monthly Ops Cost</div>
+    <div class="ops-input-wrap">
+      <span class="ops-prefix">₦</span>
+      <input class="ops-input ops-input-ngn" type="number" id="ngn-ops" value="800000" min="0" oninput="recalcNGN()">
+    </div>
+    <div class="ops-note">
+      <span class="ops-lock-badge">DEDUCTED FIRST</span> &nbsp;Fuel · gym subs · platform fees · water · food. Edit freely as costs change.
+    </div>
+  </div>
+
+  <!-- 01 CLIENT ROSTER -->
+  <div class="section-label">01 — Client Roster</div>
+  <div class="roster-panel roster-panel-ngn">
+    <div class="roster-title">Who's paying you this month?</div>
+    <div class="roster-sub">Add each client. For upfront multi-month payments, toggle below — the tool separates the cash event from your monthly allocation amount.</div>
+
+    <!-- payment mode toggle -->
+    <div class="payment-toggle">
+      <button class="toggle-btn active-ngn" id="ngn-toggle-single" onclick="setNGNMode('single')">Single Month</button>
+      <button class="toggle-btn" id="ngn-toggle-multi" onclick="setNGNMode('multi')">Multi-Month Upfront</button>
+    </div>
+
+    <!-- single month row -->
+    <div class="add-client-row" id="ngn-single-row">
+      <div class="field-group">
+        <div class="field-label">Client Name / Label</div>
+        <input class="field-input field-input-ngn" type="text" id="ngn-name" placeholder="e.g. Tunde, Client A…">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Amount This Month (₦)</div>
+        <input class="field-input field-input-ngn" type="number" id="ngn-amount" placeholder="350000" min="0">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Payment Type</div>
+        <select class="type-select type-select-ngn" id="ngn-type">
+          <option value="flat">Monthly Flat</option>
+          <option value="session">Per Session</option>
+        </select>
+      </div>
+      <button class="add-btn add-btn-ngn" onclick="addClientNGN()">+ Add</button>
+    </div>
+
+    <!-- multi month row -->
+    <div class="multimonth-row" id="ngn-multi-row">
+      <div class="field-group">
+        <div class="field-label">Client Name / Label</div>
+        <input class="field-input field-input-ngn" type="text" id="ngn-multi-name" placeholder="e.g. Amaka upfront">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Total Cash Received (₦)</div>
+        <input class="field-input field-input-ngn" type="number" id="ngn-multi-total" placeholder="1050000" min="0" oninput="previewSpread('ngn')">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Months Covered</div>
+        <input class="field-input field-input-ngn" type="number" id="ngn-multi-months" placeholder="3" min="2" max="12" oninput="previewSpread('ngn')">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Type</div>
+        <select class="type-select type-select-ngn" id="ngn-multi-type">
+          <option value="flat">Monthly Flat</option>
+          <option value="session">Per Session</option>
+        </select>
+      </div>
+      <button class="add-btn add-btn-ngn" onclick="addMultiClientNGN()">+ Add</button>
+    </div>
+    <div class="multimonth-info" id="ngn-spread-preview"></div>
+
+    <div class="spread-notice" id="ngn-spread-notice"></div>
+
+    <div class="client-list-header">
+      <span>#</span><span>Name</span><span>Type</span><span style="text-align:right">Cash Received</span><span style="text-align:right">Monthly Equivalent</span><span></span>
+    </div>
+    <div class="client-list" id="ngn-client-list">
+      <div class="client-list-empty">No clients added yet.</div>
+    </div>
+
+    <div class="gross-bar">
+      <div>
+        <div class="gross-label">GROSS CASH IN · THIS MONTH</div>
+        <div class="gross-value gross-value-ngn" id="ngn-gross-display">₦0</div>
+        <div class="gross-sub">Allocation uses: <span id="ngn-spread-gross" style="color:var(--accent2)">₦0 spread equivalent</span> · After ops: <span id="ngn-net-display" style="color:var(--accent3)">₦0</span></div>
+      </div>
+      <div class="gross-stats">
+        <div class="stat-item">
+          <div class="stat-val" id="ngn-stat-clients" style="color:var(--text)">0</div>
+          <div class="stat-lbl">CLIENTS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="ngn-stat-avg" style="color:var(--muted)">—</div>
+          <div class="stat-lbl">AVG / CLIENT</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="ngn-stat-highest" style="color:var(--muted)">—</div>
+          <div class="stat-lbl">HIGHEST</div>
+        </div>
+      </div>
+      <div id="ngn-health-chip" class="health-chip health-warn">NO DATA</div>
+    </div>
+  </div>
+
+  <!-- 02 ALLOCATION -->
+  <div class="section-label">02 — Allocation System</div>
+  <div class="alloc-intro">
+    Operating costs deducted first. Allocations below apply to <strong>spread equivalent</strong> — not raw cash — so upfront payments don't distort your splits.
+    <span id="ngn-pct-warning" style="color:var(--red); margin-left:8px;"></span>
+  </div>
+
+  <div class="alloc-grid">
+    <div class="alloc-card">
+      <div class="stripe stripe-ops"></div>
+      <div class="alloc-icon">⚙️</div>
+      <div class="alloc-name">Operating Costs</div>
+      <div class="alloc-desc">Fuel, gym subs, online platform, water, food. Edit the amount above whenever costs change.</div>
+      <div class="alloc-amount" style="color:var(--red)" id="ngn-ops-display">₦800,000</div>
+      <div class="ops-locked"><span class="ops-lock-badge">DEDUCTED FIRST</span></div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-pay"></div>
+      <div class="alloc-icon">💰</div>
+      <div class="alloc-name">Pay Yourself</div>
+      <div class="alloc-desc">Your salary. Transfer to personal account immediately after ops. Treat it like payroll — non-negotiable.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-ngn" type="number" id="ngn-pct-pay" value="70" min="0" max="100" oninput="recalcNGN()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="ngn-pay-amt" style="color:var(--accent)">₦0</div>
+      <div class="alloc-note" id="ngn-pay-note">of net profit</div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-save"></div>
+      <div class="alloc-icon">🛡️</div>
+      <div class="alloc-name">Business Buffer</div>
+      <div class="alloc-desc">Emergency fund. Target: 3× monthly ops. Then redirect this slice to reinvestment.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-ngn" type="number" id="ngn-pct-save" value="20" min="0" max="100" oninput="recalcNGN()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="ngn-save-amt" style="color:var(--accent3)">₦0</div>
+      <div class="alloc-note" id="ngn-save-note">of net profit</div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-invest"></div>
+      <div class="alloc-icon">📈</div>
+      <div class="alloc-name">Brand Reinvestment</div>
+      <div class="alloc-desc">Merch, photoshoots, content, equipment. Compounds visibility and client acquisition.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-ngn" type="number" id="ngn-pct-invest" value="10" min="0" max="100" oninput="recalcNGN()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="ngn-invest-amt" style="color:var(--accent2)">₦0</div>
+      <div class="alloc-note" id="ngn-invest-note">of net profit</div>
+    </div>
+  </div>
+
+  <div class="leftover-bar">
+    <div>
+      <div class="leftover-label">UNALLOCATED REMAINDER</div>
+      <div class="leftover-value leftover-positive" id="ngn-leftover-val">₦0</div>
+    </div>
+    <div id="ngn-leftover-msg" style="font-size:11px; color:var(--accent2);"></div>
+  </div>
+
+  <!-- 03 VISUAL BAR -->
+  <div class="breakdown-section">
+    <div class="section-label">03 — Visual Breakdown</div>
+    <div class="breakdown-bar">
+      <div class="bar-seg bar-ops"    id="ngn-bar-ops"    style="width:0%"></div>
+      <div class="bar-seg bar-pay"    id="ngn-bar-pay"    style="width:0%"></div>
+      <div class="bar-seg bar-save"   id="ngn-bar-save"   style="width:0%"></div>
+      <div class="bar-seg bar-invest" id="ngn-bar-invest" style="width:0%"></div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Ops (<span id="ngn-leg-ops">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Pay Yourself (<span id="ngn-leg-pay">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div> Buffer (<span id="ngn-leg-save">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> Brand Fund (<span id="ngn-leg-invest">—</span>)</div>
+    </div>
+  </div>
+
+  <!-- 04 RULES -->
+  <div class="section-label">04 — Your ₦ Financial Rules</div>
+  <div class="rules-grid">
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">01</div>
+      <div class="rule-title">Ops First, Always</div>
+      <div class="rule-body">Ops cost leaves the business account on the 1st. It funds the engine that earns everything else — no exceptions, no matter what else is happening.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">02</div>
+      <div class="rule-title">Allocate the Spread, Not the Cash</div>
+      <div class="rule-body">When a client pays 3 months upfront, only allocate one month's worth this month. The rest is a liability until you deliver the service.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">03</div>
+      <div class="rule-title">Pay Yourself Like Staff</div>
+      <div class="rule-body">Transfer your salary slice immediately after ops. Mixing personal and business spending is the #1 reason trainers stay broke.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">04</div>
+      <div class="rule-title">Buffer Before Brand</div>
+      <div class="rule-body">Until your buffer holds 3× ops, prioritise it over reinvestment. It protects you if two clients drop out simultaneously.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">05</div>
+      <div class="rule-title">Two Accounts Minimum</div>
+      <div class="rule-body">Business account for client payments + ops. Personal account for salary. Never spend from business on personal needs — not even once.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-ngn">06</div>
+      <div class="rule-title">Snapshot on the 1st</div>
+      <div class="rule-body">Log your roster each month. Patterns reveal which clients pay most, when to raise rates, and your true revenue floor.</div>
+    </div>
+  </div>
+
+  <!-- 05 MONTHLY LOG -->
+  <div class="section-label">05 — Monthly Tracker</div>
+  <div class="log-panel">
+    <div class="log-month-row">
+      <div class="field-group">
+        <div class="field-label">Month to Log</div>
+        <input class="field-input field-input-ngn" type="text" id="ngn-log-month" placeholder="e.g. May 2026" style="font-size:15px;">
+      </div>
+      <button class="snap-btn snap-btn-ngn" onclick="snapshotNGN()">📸 Snapshot Month</button>
+    </div>
+    <div style="font-size:11px; color:var(--muted);">Captures current roster + allocations as a permanent record. Stores both cash received and spread-adjusted allocation figures.</div>
+  </div>
+
+  <div class="log-header-row">
+    <span>Month</span><span>Clients</span><span>Cash In</span><span>Spread Used</span><span>Pay Yourself</span><span>Buffer</span><span></span>
+  </div>
+  <div id="ngn-log-list"><div class="empty-state">No months logged yet.</div></div>
+  <div id="ngn-log-total" style="display:none" class="log-total">
+    <span class="log-total-label">TOTAL</span>
+    <span id="ngn-tot-clients" style="color:var(--text)"></span>
+    <span id="ngn-tot-revenue" style="color:var(--accent)"></span>
+    <span id="ngn-tot-spread"  style="color:var(--accent2)"></span>
+    <span id="ngn-tot-pay"     style="color:var(--accent3)"></span>
+    <span id="ngn-tot-save"    style="color:var(--accent2)"></span>
+    <span></span>
+  </div>
+
+</div>
+</div>
+
+<!-- ══════════════════════════════════ USD TRACKER ══════════════════════════════════ -->
+<div class="tracker" id="tracker-usd">
+<div class="container">
+
+  <div class="tracker-header tracker-header-usd">
+    <div>
+      <div class="tracker-title">International Business — $ USD</div>
+      <div class="tracker-sub">Online coaching · Body Blueprint · per-session remote · USD direct or NGN equivalent</div>
+    </div>
+    <div class="currency-pill" style="color:var(--blue-soft)">$</div>
+  </div>
+
+  <!-- OPS EDITOR USD -->
+  <div class="section-label">00 — USD Operating Costs</div>
+  <div class="ops-editor">
+    <div class="ops-editor-label">Monthly USD Ops</div>
+    <div class="ops-input-wrap">
+      <span class="ops-prefix">$</span>
+      <input class="ops-input ops-input-usd" type="number" id="usd-ops" value="0" min="0" oninput="recalcUSD()">
+    </div>
+    <div class="ops-note">
+      <span class="ops-lock-badge">DEDUCTED FIRST</span> &nbsp;USD-denominated costs: Stripe/Payoneer fees, software in USD, etc. Set to $0 if no USD-specific costs yet.
+    </div>
+  </div>
+
+  <!-- 01 CLIENT ROSTER USD -->
+  <div class="section-label">01 — International Client Roster</div>
+  <div class="roster-panel roster-panel-usd">
+    <div class="roster-title">Who's paying you in dollars?</div>
+    <div class="roster-sub">Tag each client by program type. For clients whose USD arrives as naira (via Paystack/Flutterwave), log the USD figure here and note the NGN equivalent — the USD tracker stays clean in dollars.</div>
+
+    <!-- payment mode toggle -->
+    <div class="payment-toggle">
+      <button class="toggle-btn active-usd" id="usd-toggle-single" onclick="setUSDMode('single')">Single Month</button>
+      <button class="toggle-btn" id="usd-toggle-multi" onclick="setUSDMode('multi')">Multi-Month Upfront</button>
+    </div>
+
+    <!-- single month USD -->
+    <div class="add-client-row" id="usd-single-row">
+      <div class="field-group">
+        <div class="field-label">Client Name / Label</div>
+        <input class="field-input field-input-usd" type="text" id="usd-name" placeholder="e.g. Marcus (US), Client B…">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Amount This Month ($)</div>
+        <input class="field-input field-input-usd" type="number" id="usd-amount" placeholder="497" min="0">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Program Type</div>
+        <select class="type-select type-select-usd" id="usd-type">
+          <option value="blueprint">Body Blueprint</option>
+          <option value="online">Online Coaching</option>
+          <option value="session">Per Session</option>
+        </select>
+      </div>
+      <button class="add-btn add-btn-usd" onclick="addClientUSD()">+ Add</button>
+    </div>
+
+    <!-- USD arrival type (for single) -->
+    <div class="arrival-row" id="usd-arrival-row">
+      <div>
+        <div class="arrival-note">How does this payment arrive in your account?</div>
+        <div class="field-group">
+          <div class="field-label">Arrival Method</div>
+          <select class="type-select type-select-usd" id="usd-arrival">
+            <option value="direct">USD Direct (Wise / Payoneer / future Stripe)</option>
+            <option value="converted">NGN Equivalent (Paystack / Flutterwave conversion)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group" id="usd-ngn-equiv-group" style="display:none">
+        <div class="field-label">NGN Equivalent Received</div>
+        <input class="field-input field-input-usd" type="number" id="usd-ngn-equiv" placeholder="e.g. 790000" min="0">
+      </div>
+    </div>
+
+    <!-- multi month USD -->
+    <div class="multimonth-row" id="usd-multi-row">
+      <div class="field-group">
+        <div class="field-label">Client Name / Label</div>
+        <input class="field-input field-input-usd" type="text" id="usd-multi-name" placeholder="e.g. Marcus 4-month upfront">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Total Cash Received ($)</div>
+        <input class="field-input field-input-usd" type="number" id="usd-multi-total" placeholder="1988" min="0" oninput="previewSpread('usd')">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Months Covered</div>
+        <input class="field-input field-input-usd" type="number" id="usd-multi-months" placeholder="4" min="2" max="12" oninput="previewSpread('usd')">
+      </div>
+      <div class="field-group">
+        <div class="field-label">Program Type</div>
+        <select class="type-select type-select-usd" id="usd-multi-type">
+          <option value="blueprint">Body Blueprint</option>
+          <option value="online">Online Coaching</option>
+          <option value="session">Per Session</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <div class="field-label">Arrival Method</div>
+        <select class="type-select type-select-usd" id="usd-multi-arrival">
+          <option value="direct">USD Direct</option>
+          <option value="converted">NGN Converted</option>
+        </select>
+      </div>
+      <button class="add-btn add-btn-usd" onclick="addMultiClientUSD()">+ Add</button>
+    </div>
+    <div class="multimonth-info" id="usd-spread-preview"></div>
+
+    <div class="spread-notice" id="usd-spread-notice"></div>
+
+    <div class="client-list-header">
+      <span>#</span><span>Name</span><span>Type</span><span style="text-align:right">Cash Received</span><span style="text-align:right">Monthly Equivalent</span><span></span>
+    </div>
+    <div class="client-list" id="usd-client-list">
+      <div class="client-list-empty">No international clients added yet.</div>
+    </div>
+
+    <div class="gross-bar">
+      <div>
+        <div class="gross-label">GROSS CASH IN · USD · THIS MONTH</div>
+        <div class="gross-value gross-value-usd" id="usd-gross-display">$0</div>
+        <div class="gross-sub">Allocation uses: <span id="usd-spread-gross" style="color:var(--accent2)">$0 spread equivalent</span> · After ops: <span id="usd-net-display" style="color:var(--accent3)">$0</span></div>
+      </div>
+      <div class="gross-stats">
+        <div class="stat-item">
+          <div class="stat-val" id="usd-stat-clients" style="color:var(--text)">0</div>
+          <div class="stat-lbl">CLIENTS</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="usd-stat-avg" style="color:var(--muted)">—</div>
+          <div class="stat-lbl">AVG / CLIENT</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="usd-stat-highest" style="color:var(--muted)">—</div>
+          <div class="stat-lbl">HIGHEST</div>
+        </div>
+      </div>
+      <div id="usd-health-chip" class="health-chip health-warn">NO DATA</div>
+    </div>
+  </div>
+
+  <!-- 02 ALLOCATION USD -->
+  <div class="section-label">02 — USD Allocation System</div>
+  <div class="alloc-intro">
+    Independent splits from your NGN business. Allocations apply to spread equivalent. Set percentages that reflect the different cost structure of your international operation.
+    <span id="usd-pct-warning" style="color:var(--red); margin-left:8px;"></span>
+  </div>
+
+  <div class="alloc-grid">
+    <div class="alloc-card">
+      <div class="stripe stripe-ops"></div>
+      <div class="alloc-icon">⚙️</div>
+      <div class="alloc-name">USD Operating Costs</div>
+      <div class="alloc-desc">USD-denominated platform fees, Stripe fees, Payoneer charges, USD software subscriptions. Edit above.</div>
+      <div class="alloc-amount" style="color:var(--red)" id="usd-ops-display">$0</div>
+      <div class="ops-locked"><span class="ops-lock-badge">DEDUCTED FIRST</span></div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-pay-usd"></div>
+      <div class="alloc-icon">💵</div>
+      <div class="alloc-name">Pay Yourself (USD)</div>
+      <div class="alloc-desc">International salary slice. Keep in USD if possible — it hedges against naira depreciation. Transfer to Wise or Payoneer wallet.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-usd" type="number" id="usd-pct-pay" value="60" min="0" max="100" oninput="recalcUSD()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="usd-pay-amt" style="color:var(--blue-soft)">$0</div>
+      <div class="alloc-note" id="usd-pay-note">of net profit</div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-save"></div>
+      <div class="alloc-icon">🛡️</div>
+      <div class="alloc-name">USD Business Buffer</div>
+      <div class="alloc-desc">Dollar-denominated emergency fund. Protects against FX volatility. Target: 2–3 months of USD ops costs.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-usd" type="number" id="usd-pct-save" value="20" min="0" max="100" oninput="recalcUSD()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="usd-save-amt" style="color:var(--accent3)">$0</div>
+      <div class="alloc-note" id="usd-save-note">of net profit</div>
+    </div>
+    <div class="alloc-card">
+      <div class="stripe stripe-invest"></div>
+      <div class="alloc-icon">🌐</div>
+      <div class="alloc-name">International Growth</div>
+      <div class="alloc-desc">Ads targeting Western markets, content production for TikTok/IG international, LLC setup costs, Stripe Atlas fees.</div>
+      <div class="alloc-pct-row">
+        <input class="pct-input pct-input-usd" type="number" id="usd-pct-invest" value="20" min="0" max="100" oninput="recalcUSD()">
+        <span class="pct-symbol">%</span>
+      </div>
+      <div class="alloc-amount" id="usd-invest-amt" style="color:var(--accent2)">$0</div>
+      <div class="alloc-note" id="usd-invest-note">of net profit</div>
+    </div>
+  </div>
+
+  <div class="leftover-bar">
+    <div>
+      <div class="leftover-label">UNALLOCATED REMAINDER</div>
+      <div class="leftover-value leftover-positive" id="usd-leftover-val">$0</div>
+    </div>
+    <div id="usd-leftover-msg" style="font-size:11px; color:var(--accent2);"></div>
+  </div>
+
+  <!-- 03 VISUAL BAR USD -->
+  <div class="breakdown-section">
+    <div class="section-label">03 — Visual Breakdown</div>
+    <div class="breakdown-bar">
+      <div class="bar-seg bar-ops"      id="usd-bar-ops"    style="width:0%"></div>
+      <div class="bar-seg bar-pay-usd"  id="usd-bar-pay"    style="width:0%"></div>
+      <div class="bar-seg bar-save"     id="usd-bar-save"   style="width:0%"></div>
+      <div class="bar-seg bar-invest"   id="usd-bar-invest" style="width:0%"></div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> USD Ops (<span id="usd-leg-ops">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue-soft)"></div> Pay Yourself (<span id="usd-leg-pay">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div> Buffer (<span id="usd-leg-save">—</span>)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> Intl Growth (<span id="usd-leg-invest">—</span>)</div>
+    </div>
+  </div>
+
+  <!-- 04 RULES USD -->
+  <div class="section-label">04 — Your $ Financial Rules</div>
+  <div class="rules-grid">
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">01</div>
+      <div class="rule-title">Keep Dollars in Dollars</div>
+      <div class="rule-body">Don't convert USD to naira the moment it arrives. Hold it in Wise or Payoneer. Converting only when you need naira means you time the exchange, not the other way around.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">02</div>
+      <div class="rule-title">Allocate the Spread</div>
+      <div class="rule-body">Body Blueprint is a 4-month program. If someone pays upfront, that's 4 months of service owed. Allocate ¼ per month — don't spend what you haven't earned yet.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">03</div>
+      <div class="rule-title">Log Arrival Method</div>
+      <div class="rule-body">Know exactly how each dollar arrives — direct USD or converted to NGN. This determines your FX exposure and helps you decide when to open the US LLC and Stripe account.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">04</div>
+      <div class="rule-title">International Growth Fund</div>
+      <div class="rule-body">The 20% reinvestment here funds your LLC setup, Stripe Atlas, Mercury bank, and eventually paid ads targeting Western clients. It's the infrastructure budget for the international business.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">05</div>
+      <div class="rule-title">Separate USD Buffer</div>
+      <div class="rule-body">A dollar buffer insulates you from naira devaluation. If the NGN drops 20%, your USD business keeps running — don't let a currency event wipe out both sides simultaneously.</div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-num rule-num-usd">06</div>
+      <div class="rule-title">Snapshot Both Sides Monthly</div>
+      <div class="rule-body">Log USD and NGN separately every month. When you see USD growing, that's the signal to activate the LLC route. The data tells you when, not intuition.</div>
+    </div>
+  </div>
+
+  <!-- 05 MONTHLY LOG USD -->
+  <div class="section-label">05 — International Monthly Tracker</div>
+  <div class="log-panel">
+    <div class="log-month-row">
+      <div class="field-group">
+        <div class="field-label">Month to Log</div>
+        <input class="field-input field-input-usd" type="text" id="usd-log-month" placeholder="e.g. May 2026" style="font-size:15px;">
+      </div>
+      <button class="snap-btn snap-btn-usd" onclick="snapshotUSD()">📸 Snapshot Month</button>
+    </div>
+    <div style="font-size:11px; color:var(--muted);">Captures USD roster + allocations. Stores both cash received and spread-adjusted figures. Tracks arrival method per client.</div>
+  </div>
+
+  <div class="log-header-row">
+    <span>Month</span><span>Clients</span><span>Cash In</span><span>Spread Used</span><span>Pay Yourself</span><span>Intl Growth</span><span></span>
+  </div>
+  <div id="usd-log-list"><div class="empty-state">No months logged yet.</div></div>
+  <div id="usd-log-total" style="display:none" class="log-total">
+    <span class="log-total-label">TOTAL</span>
+    <span id="usd-tot-clients" style="color:var(--text)"></span>
+    <span id="usd-tot-revenue" style="color:var(--blue-soft)"></span>
+    <span id="usd-tot-spread"  style="color:var(--accent2)"></span>
+    <span id="usd-tot-pay"     style="color:var(--accent3)"></span>
+    <span id="usd-tot-save"    style="color:var(--accent2)"></span>
+    <span></span>
+  </div>
+
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STORAGE
+═══════════════════════════════════════════════ */
+const STORAGE_KEY = 'fitfinance_v2';
+let saveTimer = null;
+
+function persist() {
+  const state = {
+    ngnClients,
+    usdClients,
+    ngnLogs,
+    usdLogs,
+    ngnOps:    document.getElementById('ngn-ops').value,
+    usdOps:    document.getElementById('usd-ops').value,
+    ngnPctPay: document.getElementById('ngn-pct-pay').value,
+    ngnPctSave:document.getElementById('ngn-pct-save').value,
+    ngnPctInvest:document.getElementById('ngn-pct-invest').value,
+    usdPctPay: document.getElementById('usd-pct-pay').value,
+    usdPctSave:document.getElementById('usd-pct-save').value,
+    usdPctInvest:document.getElementById('usd-pct-invest').value,
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    flashSaved();
+  } catch(e) {
+    console.warn('Storage error:', e);
+  }
+}
+
+function flashSaved() {
+  const ind = document.getElementById('save-indicator');
+  const lbl = document.getElementById('save-label');
+  ind.classList.add('saved');
+  lbl.textContent = 'SAVED';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    ind.classList.remove('saved');
+    lbl.textContent = 'AUTO-SAVE ON';
+  }, 2000);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    ngnClients = s.ngnClients || [];
+    usdClients = s.usdClients || [];
+    ngnLogs    = s.ngnLogs    || [];
+    usdLogs    = s.usdLogs    || [];
+    if (s.ngnOps    !== undefined) document.getElementById('ngn-ops').value         = s.ngnOps;
+    if (s.usdOps    !== undefined) document.getElementById('usd-ops').value         = s.usdOps;
+    if (s.ngnPctPay !== undefined) document.getElementById('ngn-pct-pay').value     = s.ngnPctPay;
+    if (s.ngnPctSave!== undefined) document.getElementById('ngn-pct-save').value    = s.ngnPctSave;
+    if (s.ngnPctInvest!==undefined)document.getElementById('ngn-pct-invest').value  = s.ngnPctInvest;
+    if (s.usdPctPay !== undefined) document.getElementById('usd-pct-pay').value     = s.usdPctPay;
+    if (s.usdPctSave!== undefined) document.getElementById('usd-pct-save').value    = s.usdPctSave;
+    if (s.usdPctInvest!==undefined)document.getElementById('usd-pct-invest').value  = s.usdPctInvest;
+    return true;
+  } catch(e) {
+    console.warn('Load error:', e);
+    return false;
+  }
+}
+
+function resetAll() {
+  if (!confirm('This will permanently clear ALL data — clients, logs, and settings — for both NGN and USD trackers. This cannot be undone.\n\nAre you sure?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  ngnClients = []; usdClients = []; ngnLogs = []; usdLogs = [];
+  document.getElementById('ngn-ops').value       = '800000';
+  document.getElementById('usd-ops').value       = '0';
+  document.getElementById('ngn-pct-pay').value   = '70';
+  document.getElementById('ngn-pct-save').value  = '20';
+  document.getElementById('ngn-pct-invest').value= '10';
+  document.getElementById('usd-pct-pay').value   = '60';
+  document.getElementById('usd-pct-save').value  = '20';
+  document.getElementById('usd-pct-invest').value= '20';
+  renderNGNRoster(); renderUSDRoster();
+  renderNGNLogs();   renderUSDLogs();
+  recalcNGN();       recalcUSD();
+}
+
+function exportData() {
+  const state = {
+    exportedAt: new Date().toISOString(),
+    version: 'fitfinance_v2',
+    ngnClients,
+    usdClients,
+    ngnLogs,
+    usdLogs,
+    settings: {
+      ngnOps:      document.getElementById('ngn-ops').value,
+      usdOps:      document.getElementById('usd-ops').value,
+      ngnPctPay:   document.getElementById('ngn-pct-pay').value,
+      ngnPctSave:  document.getElementById('ngn-pct-save').value,
+      ngnPctInvest:document.getElementById('ngn-pct-invest').value,
+      usdPctPay:   document.getElementById('usd-pct-pay').value,
+      usdPctSave:  document.getElementById('usd-pct-save').value,
+      usdPctInvest:document.getElementById('usd-pct-invest').value,
+    }
+  };
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const date = new Date().toISOString().slice(0,10);
+  a.href     = url;
+  a.download = `fitfinance-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const s = JSON.parse(e.target.result);
+      if (!s.version || !s.version.startsWith('fitfinance')) {
+        alert('This file doesn\'t look like a FitFinance backup. Import cancelled.');
+        return;
+      }
+      if (!confirm(`Import backup from ${s.exportedAt ? new Date(s.exportedAt).toLocaleString() : 'unknown date'}?\n\nThis will replace your current data.`)) return;
+      ngnClients = s.ngnClients || [];
+      usdClients = s.usdClients || [];
+      ngnLogs    = s.ngnLogs    || [];
+      usdLogs    = s.usdLogs    || [];
+      if (s.settings) {
+        if (s.settings.ngnOps      !== undefined) document.getElementById('ngn-ops').value          = s.settings.ngnOps;
+        if (s.settings.usdOps      !== undefined) document.getElementById('usd-ops').value          = s.settings.usdOps;
+        if (s.settings.ngnPctPay   !== undefined) document.getElementById('ngn-pct-pay').value      = s.settings.ngnPctPay;
+        if (s.settings.ngnPctSave  !== undefined) document.getElementById('ngn-pct-save').value     = s.settings.ngnPctSave;
+        if (s.settings.ngnPctInvest!== undefined) document.getElementById('ngn-pct-invest').value   = s.settings.ngnPctInvest;
+        if (s.settings.usdPctPay   !== undefined) document.getElementById('usd-pct-pay').value      = s.settings.usdPctPay;
+        if (s.settings.usdPctSave  !== undefined) document.getElementById('usd-pct-save').value     = s.settings.usdPctSave;
+        if (s.settings.usdPctInvest!== undefined) document.getElementById('usd-pct-invest').value   = s.settings.usdPctInvest;
+      }
+      renderNGNRoster(); renderUSDRoster();
+      renderNGNLogs();   renderUSDLogs();
+      recalcNGN();       recalcUSD();
+      persist();
+      alert('Import successful. Your data has been restored.');
+    } catch(err) {
+      alert('Failed to read the file. Make sure it\'s a valid FitFinance JSON backup.');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let ngnClients = [];
+let usdClients = [];
+let ngnLogs    = [];
+let usdLogs    = [];
+let ngnMode    = 'single';
+let usdMode    = 'single';
+
+/* ═══════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════ */
+const fmtNGN = n => '₦' + Math.round(n).toLocaleString('en-NG');
+const fmtUSD = n => '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const flash  = id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.borderColor = 'var(--red)'; el.focus();
+  setTimeout(() => el.style.borderColor = '', 1400);
+};
+
+/* ═══════════════════════════════════════════════
+   TAB SWITCH
+═══════════════════════════════════════════════ */
+function switchTab(currency) {
+  document.querySelectorAll('.tracker').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-ngn','active-usd'));
+  document.getElementById('tracker-' + currency).classList.add('active');
+  const btn = document.querySelector(`.tab-btn[onclick="switchTab('${currency}')"]`);
+  btn.classList.add('active-' + currency);
+}
+
+/* ═══════════════════════════════════════════════
+   PAYMENT MODE TOGGLE
+═══════════════════════════════════════════════ */
+function setNGNMode(mode) {
+  ngnMode = mode;
+  document.getElementById('ngn-single-row').style.display  = mode==='single' ? 'grid' : 'none';
+  document.getElementById('ngn-multi-row').classList.toggle('visible', mode==='multi');
+  document.getElementById('ngn-toggle-single').className = 'toggle-btn' + (mode==='single' ? ' active-ngn' : '');
+  document.getElementById('ngn-toggle-multi').className  = 'toggle-btn' + (mode==='multi'  ? ' active-ngn' : '');
+}
+
+function setUSDMode(mode) {
+  usdMode = mode;
+  document.getElementById('usd-single-row').style.display = mode==='single' ? 'grid' : 'none';
+  document.getElementById('usd-arrival-row').classList.toggle('visible', mode==='single');
+  document.getElementById('usd-multi-row').classList.toggle('visible', mode==='multi');
+  document.getElementById('usd-toggle-single').className = 'toggle-btn' + (mode==='single' ? ' active-usd' : '');
+  document.getElementById('usd-toggle-multi').className  = 'toggle-btn' + (mode==='multi'  ? ' active-usd' : '');
+}
+
+// Show NGN equiv field when conversion selected
+document.getElementById('usd-arrival').addEventListener('change', function() {
+  document.getElementById('usd-ngn-equiv-group').style.display = this.value === 'converted' ? 'flex' : 'none';
+});
+
+/* ═══════════════════════════════════════════════
+   SPREAD PREVIEW
+═══════════════════════════════════════════════ */
+function previewSpread(cur) {
+  const totalId  = cur === 'ngn' ? 'ngn-multi-total'  : 'usd-multi-total';
+  const monthsId = cur === 'ngn' ? 'ngn-multi-months' : 'usd-multi-months';
+  const previewId= cur === 'ngn' ? 'ngn-spread-preview': 'usd-spread-preview';
+  const total  = parseFloat(document.getElementById(totalId).value) || 0;
+  const months = parseInt(document.getElementById(monthsId).value)  || 0;
+  const preview= document.getElementById(previewId);
+  if (total && months >= 2) {
+    const monthly = total / months;
+    const fmt = cur === 'ngn' ? fmtNGN : fmtUSD;
+    preview.textContent = `Cash logged: ${fmt(total)} total · Allocation spread: ${fmt(monthly)}/month × ${months} months. Only this month's ${fmt(monthly)} will be used in your allocation math.`;
+    preview.classList.add('visible');
+  } else {
+    preview.classList.remove('visible');
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   NGN ROSTER
+═══════════════════════════════════════════════ */
+function addClientNGN() {
+  const name   = document.getElementById('ngn-name').value.trim();
+  const amount = parseFloat(document.getElementById('ngn-amount').value) || 0;
+  const type   = document.getElementById('ngn-type').value;
+  if (!name)   { flash('ngn-name');   return; }
+  if (!amount) { flash('ngn-amount'); return; }
+  ngnClients.push({ name, cashAmount: amount, spreadAmount: amount, months: 1, type, isMulti: false });
+  document.getElementById('ngn-name').value   = '';
+  document.getElementById('ngn-amount').value = '';
+  renderNGNRoster(); recalcNGN(); persist();
+}
+
+function addMultiClientNGN() {
+  const name   = document.getElementById('ngn-multi-name').value.trim();
+  const total  = parseFloat(document.getElementById('ngn-multi-total').value) || 0;
+  const months = parseInt(document.getElementById('ngn-multi-months').value) || 0;
+  const type   = document.getElementById('ngn-multi-type').value;
+  if (!name)          { flash('ngn-multi-name');   return; }
+  if (!total)         { flash('ngn-multi-total');   return; }
+  if (months < 2)     { flash('ngn-multi-months');  return; }
+  ngnClients.push({ name, cashAmount: total, spreadAmount: total/months, months, type, isMulti: true });
+  document.getElementById('ngn-multi-name').value   = '';
+  document.getElementById('ngn-multi-total').value  = '';
+  document.getElementById('ngn-multi-months').value = '';
+  document.getElementById('ngn-spread-preview').classList.remove('visible');
+  renderNGNRoster(); recalcNGN(); persist();
+}
+
+function removeNGNClient(i) { ngnClients.splice(i,1); renderNGNRoster(); recalcNGN(); persist(); }
+
+function renderNGNRoster() {
+  const list = document.getElementById('ngn-client-list');
+  const notice = document.getElementById('ngn-spread-notice');
+  const multiClients = ngnClients.filter(c => c.isMulti);
+  if (multiClients.length) {
+    const totalCash   = multiClients.reduce((s,c)=>s+c.cashAmount,0);
+    const totalSpread = multiClients.reduce((s,c)=>s+c.spreadAmount,0);
+    notice.textContent = `⚡ ${multiClients.length} multi-month client${multiClients.length>1?'s':''} on roster. Cash received: ${fmtNGN(totalCash)} · Monthly spread used for allocation: ${fmtNGN(totalSpread)}. The difference (${fmtNGN(totalCash-totalSpread)}) is pre-received revenue — do not allocate it yet.`;
+    notice.classList.add('visible');
+  } else {
+    notice.classList.remove('visible');
+  }
+  if (!ngnClients.length) {
+    list.innerHTML = '<div class="client-list-empty">No clients added yet.</div>';
+    return;
+  }
+  list.innerHTML = ngnClients.map((c,i) => {
+    const typeBadge = c.type==='flat' ? '<span class="client-type-badge badge-flat">Monthly Flat</span>' : '<span class="client-type-badge badge-session">Per Session</span>';
+    const multiTag  = c.isMulti ? `<span class="spread-pill">${c.months}mo upfront</span>` : '';
+    const spreadCol = c.isMulti ? `<span style="color:var(--accent2)">${fmtNGN(c.spreadAmount)}/mo</span>` : `<span style="color:var(--muted);font-size:11px">same</span>`;
+    return `
+    <div class="client-row">
+      <span class="client-index">${i+1}</span>
+      <span class="client-name">${c.name} ${multiTag}</span>
+      ${typeBadge}
+      <span class="client-cash" style="color:var(--accent3)">${fmtNGN(c.cashAmount)}</span>
+      ${spreadCol}
+      <button class="del-btn" onclick="removeNGNClient(${i})">×</button>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   USD ROSTER
+═══════════════════════════════════════════════ */
+function addClientUSD() {
+  const name     = document.getElementById('usd-name').value.trim();
+  const amount   = parseFloat(document.getElementById('usd-amount').value) || 0;
+  const type     = document.getElementById('usd-type').value;
+  const arrival  = document.getElementById('usd-arrival').value;
+  const ngnEquiv = arrival==='converted' ? (parseFloat(document.getElementById('usd-ngn-equiv').value)||0) : null;
+  if (!name)   { flash('usd-name');   return; }
+  if (!amount) { flash('usd-amount'); return; }
+  usdClients.push({ name, cashAmount: amount, spreadAmount: amount, months: 1, type, isMulti: false, arrival, ngnEquiv });
+  document.getElementById('usd-name').value   = '';
+  document.getElementById('usd-amount').value = '';
+  document.getElementById('usd-ngn-equiv').value = '';
+  renderUSDRoster(); recalcUSD(); persist();
+}
+
+function addMultiClientUSD() {
+  const name    = document.getElementById('usd-multi-name').value.trim();
+  const total   = parseFloat(document.getElementById('usd-multi-total').value) || 0;
+  const months  = parseInt(document.getElementById('usd-multi-months').value)  || 0;
+  const type    = document.getElementById('usd-multi-type').value;
+  const arrival = document.getElementById('usd-multi-arrival').value;
+  if (!name)       { flash('usd-multi-name');   return; }
+  if (!total)      { flash('usd-multi-total');   return; }
+  if (months < 2)  { flash('usd-multi-months');  return; }
+  usdClients.push({ name, cashAmount: total, spreadAmount: total/months, months, type, isMulti: true, arrival, ngnEquiv: null });
+  document.getElementById('usd-multi-name').value   = '';
+  document.getElementById('usd-multi-total').value  = '';
+  document.getElementById('usd-multi-months').value = '';
+  document.getElementById('usd-spread-preview').classList.remove('visible');
+  renderUSDRoster(); recalcUSD(); persist();
+}
+
+function removeUSDClient(i) { usdClients.splice(i,1); renderUSDRoster(); recalcUSD(); persist(); }
+
+function renderUSDRoster() {
+  const list = document.getElementById('usd-client-list');
+  const notice = document.getElementById('usd-spread-notice');
+  const multiClients = usdClients.filter(c => c.isMulti);
+  if (multiClients.length) {
+    const totalCash   = multiClients.reduce((s,c)=>s+c.cashAmount,0);
+    const totalSpread = multiClients.reduce((s,c)=>s+c.spreadAmount,0);
+    notice.textContent = `⚡ ${multiClients.length} multi-month client${multiClients.length>1?'s':''} on roster. Cash received: ${fmtUSD(totalCash)} · Monthly spread for allocation: ${fmtUSD(totalSpread)}. Hold the difference (${fmtUSD(totalCash-totalSpread)}) — don't allocate it yet.`;
+    notice.classList.add('visible');
+  } else {
+    notice.classList.remove('visible');
+  }
+  if (!usdClients.length) {
+    list.innerHTML = '<div class="client-list-empty">No international clients added yet.</div>';
+    return;
+  }
+  list.innerHTML = usdClients.map((c,i) => {
+    const typeMap = { blueprint:'Body Blueprint', online:'Online Coaching', session:'Per Session' };
+    const badgeMap= { blueprint:'badge-blueprint', online:'badge-online', session:'badge-session' };
+    const typeBadge = `<span class="client-type-badge ${badgeMap[c.type]}">${typeMap[c.type]}</span>`;
+    const multiTag  = c.isMulti ? `<span class="spread-pill">${c.months}mo upfront</span>` : '';
+    const arrivalTag= c.arrival==='converted' ? `<span style="font-size:10px;color:var(--muted)"> →NGN</span>` : `<span style="font-size:10px;color:var(--blue-soft)"> USD✓</span>`;
+    const ngnNote   = c.ngnEquiv ? `<span style="font-size:10px;color:var(--muted)"> (${fmtNGN(c.ngnEquiv)})</span>` : '';
+    const spreadCol = c.isMulti ? `<span style="color:var(--accent2)">${fmtUSD(c.spreadAmount)}/mo</span>` : `<span style="color:var(--muted);font-size:11px">same</span>`;
+    return `
+    <div class="client-row">
+      <span class="client-index">${i+1}</span>
+      <span class="client-name">${c.name} ${multiTag}${arrivalTag}${ngnNote}</span>
+      ${typeBadge}
+      <span class="client-cash" style="color:var(--blue-soft)">${fmtUSD(c.cashAmount)}</span>
+      ${spreadCol}
+      <button class="del-btn" onclick="removeUSDClient(${i})">×</button>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   NGN CALC
+═══════════════════════════════════════════════ */
+function getOpsNGN()    { return parseFloat(document.getElementById('ngn-ops').value) || 0; }
+function getGrossNGN()  { return ngnClients.reduce((s,c)=>s+c.cashAmount,0); }
+function getSpreadNGN() { return ngnClients.reduce((s,c)=>s+c.spreadAmount,0); }
+
+function recalcNGN() {
+  const ops    = getOpsNGN();
+  const gross  = getGrossNGN();
+  const spread = getSpreadNGN();
+  const net    = spread - ops;
+  const pctPay    = parseFloat(document.getElementById('ngn-pct-pay').value)    || 0;
+  const pctSave   = parseFloat(document.getElementById('ngn-pct-save').value)   || 0;
+  const pctInvest = parseFloat(document.getElementById('ngn-pct-invest').value) || 0;
+  const totalPct  = pctPay + pctSave + pctInvest;
+
+  const pay    = net > 0 ? net * pctPay    / 100 : 0;
+  const save   = net > 0 ? net * pctSave   / 100 : 0;
+  const invest = net > 0 ? net * pctInvest / 100 : 0;
+  const leftover = net > 0 ? net - pay - save - invest : net;
+
+  // Summary
+  document.getElementById('ngn-gross-display').textContent = fmtNGN(gross);
+  document.getElementById('ngn-spread-gross').textContent  = fmtNGN(spread) + ' spread equivalent';
+  document.getElementById('ngn-net-display').textContent   = (net>=0?fmtNGN(net):'–'+fmtNGN(-net));
+  document.getElementById('ngn-stat-clients').textContent  = ngnClients.length;
+  document.getElementById('ngn-stat-avg').textContent      = ngnClients.length ? fmtNGN(spread/ngnClients.length) : '—';
+  const hiVal = ngnClients.length ? Math.max(...ngnClients.map(c=>c.spreadAmount)) : 0;
+  document.getElementById('ngn-stat-highest').textContent  = hiVal ? fmtNGN(hiVal) : '—';
+
+  // Health
+  const chip = document.getElementById('ngn-health-chip');
+  const margin = spread > 0 ? (net/spread)*100 : -999;
+  if (!ngnClients.length) { chip.className='health-chip health-warn'; chip.textContent='NO DATA'; }
+  else if (net < 0)       { chip.className='health-chip health-bad';  chip.textContent='LOSS'; }
+  else if (margin < 20)   { chip.className='health-chip health-warn'; chip.textContent='TIGHT'; }
+  else                    { chip.className='health-chip health-good'; chip.textContent='HEALTHY'; }
+
+  // Ops display
+  document.getElementById('ngn-ops-display').textContent = fmtNGN(ops);
+
+  // Alloc cards
+  document.getElementById('ngn-pay-amt').textContent    = fmtNGN(pay);
+  document.getElementById('ngn-save-amt').textContent   = fmtNGN(save);
+  document.getElementById('ngn-invest-amt').textContent = fmtNGN(invest);
+  document.getElementById('ngn-pay-note').textContent    = `of net profit (${pctPay}%)`;
+  document.getElementById('ngn-save-note').textContent   = `of net profit (${pctSave}%)`;
+  document.getElementById('ngn-invest-note').textContent = `of net profit (${pctInvest}%)`;
+
+  // PCT warning
+  document.getElementById('ngn-pct-warning').textContent =
+    Math.round(totalPct) !== 100 ? `⚠ Totals ${totalPct}% — should be 100%` : '';
+
+  // Leftover
+  const lv = document.getElementById('ngn-leftover-val');
+  const lm = document.getElementById('ngn-leftover-msg');
+  if (Math.abs(leftover) < 1) {
+    lv.className='leftover-value leftover-positive'; lv.textContent='₦0 — perfectly allocated'; lm.textContent='';
+  } else if (leftover > 0) {
+    lv.className='leftover-value leftover-positive'; lv.textContent=fmtNGN(leftover); lm.textContent='Unallocated — roll to buffer or salary';
+  } else {
+    lv.className='leftover-value leftover-negative'; lv.textContent=fmtNGN(-leftover)+' over'; lm.textContent='Reduce percentages to balance to 100%';
+  }
+
+  // Bar
+  const ref = Math.max(gross, 1);
+  const pO = Math.min(ops/ref*100,100);
+  const pP = Math.max(0,pay)/ref*100;
+  const pS = Math.max(0,save)/ref*100;
+  const pI = Math.max(0,invest)/ref*100;
+  document.getElementById('ngn-bar-ops').style.width    = gross>0 ? pO+'%' : '0%';
+  document.getElementById('ngn-bar-pay').style.width    = gross>0 ? pP+'%' : '0%';
+  document.getElementById('ngn-bar-save').style.width   = gross>0 ? pS+'%' : '0%';
+  document.getElementById('ngn-bar-invest').style.width = gross>0 ? pI+'%' : '0%';
+  document.getElementById('ngn-leg-ops').textContent    = gross>0 ? pO.toFixed(1)+'%' : '—';
+  document.getElementById('ngn-leg-pay').textContent    = gross>0 ? pP.toFixed(1)+'%' : '—';
+  document.getElementById('ngn-leg-save').textContent   = gross>0 ? pS.toFixed(1)+'%' : '—';
+  document.getElementById('ngn-leg-invest').textContent = gross>0 ? pI.toFixed(1)+'%' : '—';
+  persist();
+}
+
+/* ═══════════════════════════════════════════════
+   USD CALC
+═══════════════════════════════════════════════ */
+function getOpsUSD()    { return parseFloat(document.getElementById('usd-ops').value) || 0; }
+function getGrossUSD()  { return usdClients.reduce((s,c)=>s+c.cashAmount,0); }
+function getSpreadUSD() { return usdClients.reduce((s,c)=>s+c.spreadAmount,0); }
+
+function recalcUSD() {
+  const ops    = getOpsUSD();
+  const gross  = getGrossUSD();
+  const spread = getSpreadUSD();
+  const net    = spread - ops;
+  const pctPay    = parseFloat(document.getElementById('usd-pct-pay').value)    || 0;
+  const pctSave   = parseFloat(document.getElementById('usd-pct-save').value)   || 0;
+  const pctInvest = parseFloat(document.getElementById('usd-pct-invest').value) || 0;
+  const totalPct  = pctPay + pctSave + pctInvest;
+
+  const pay    = net > 0 ? net * pctPay    / 100 : 0;
+  const save   = net > 0 ? net * pctSave   / 100 : 0;
+  const invest = net > 0 ? net * pctInvest / 100 : 0;
+  const leftover = net > 0 ? net - pay - save - invest : net;
+
+  document.getElementById('usd-gross-display').textContent = fmtUSD(gross);
+  document.getElementById('usd-spread-gross').textContent  = fmtUSD(spread) + ' spread equivalent';
+  document.getElementById('usd-net-display').textContent   = (net>=0?fmtUSD(net):'–'+fmtUSD(-net));
+  document.getElementById('usd-stat-clients').textContent  = usdClients.length;
+  document.getElementById('usd-stat-avg').textContent      = usdClients.length ? fmtUSD(spread/usdClients.length) : '—';
+  const hiVal = usdClients.length ? Math.max(...usdClients.map(c=>c.spreadAmount)) : 0;
+  document.getElementById('usd-stat-highest').textContent  = hiVal ? fmtUSD(hiVal) : '—';
+
+  const chip = document.getElementById('usd-health-chip');
+  const margin = spread > 0 ? (net/spread)*100 : -999;
+  if (!usdClients.length) { chip.className='health-chip health-warn'; chip.textContent='NO DATA'; }
+  else if (net < 0)       { chip.className='health-chip health-bad';  chip.textContent='LOSS'; }
+  else if (margin < 20)   { chip.className='health-chip health-warn'; chip.textContent='TIGHT'; }
+  else                    { chip.className='health-chip health-good'; chip.textContent='HEALTHY'; }
+
+  document.getElementById('usd-ops-display').textContent = fmtUSD(ops);
+  document.getElementById('usd-pay-amt').textContent    = fmtUSD(pay);
+  document.getElementById('usd-save-amt').textContent   = fmtUSD(save);
+  document.getElementById('usd-invest-amt').textContent = fmtUSD(invest);
+  document.getElementById('usd-pay-note').textContent    = `of net profit (${pctPay}%)`;
+  document.getElementById('usd-save-note').textContent   = `of net profit (${pctSave}%)`;
+  document.getElementById('usd-invest-note').textContent = `of net profit (${pctInvest}%)`;
+
+  document.getElementById('usd-pct-warning').textContent =
+    Math.round(totalPct) !== 100 ? `⚠ Totals ${totalPct}% — should be 100%` : '';
+
+  const lv = document.getElementById('usd-leftover-val');
+  const lm = document.getElementById('usd-leftover-msg');
+  if (Math.abs(leftover) < 0.01) {
+    lv.className='leftover-value leftover-positive'; lv.textContent='$0.00 — perfectly allocated'; lm.textContent='';
+  } else if (leftover > 0) {
+    lv.className='leftover-value leftover-positive'; lv.textContent=fmtUSD(leftover); lm.textContent='Unallocated — roll to buffer or salary';
+  } else {
+    lv.className='leftover-value leftover-negative'; lv.textContent=fmtUSD(-leftover)+' over'; lm.textContent='Reduce percentages to balance to 100%';
+  }
+
+  const ref = Math.max(gross, 0.01);
+  const pO = Math.min(ops/ref*100,100);
+  const pP = Math.max(0,pay)/ref*100;
+  const pS = Math.max(0,save)/ref*100;
+  const pI = Math.max(0,invest)/ref*100;
+  document.getElementById('usd-bar-ops').style.width    = gross>0 ? pO+'%' : '0%';
+  document.getElementById('usd-bar-pay').style.width    = gross>0 ? pP+'%' : '0%';
+  document.getElementById('usd-bar-save').style.width   = gross>0 ? pS+'%' : '0%';
+  document.getElementById('usd-bar-invest').style.width = gross>0 ? pI+'%' : '0%';
+  document.getElementById('usd-leg-ops').textContent    = gross>0 ? pO.toFixed(1)+'%' : '—';
+  document.getElementById('usd-leg-pay').textContent    = gross>0 ? pP.toFixed(1)+'%' : '—';
+  document.getElementById('usd-leg-save').textContent   = gross>0 ? pS.toFixed(1)+'%' : '—';
+  document.getElementById('usd-leg-invest').textContent = gross>0 ? pI.toFixed(1)+'%' : '—';
+  persist();
+}
+
+/* ═══════════════════════════════════════════════
+   SNAPSHOTS
+═══════════════════════════════════════════════ */
+function snapshotNGN() {
+  const month = document.getElementById('ngn-log-month').value.trim();
+  if (!month)            { flash('ngn-log-month'); return; }
+  if (!ngnClients.length){ alert('Add at least one client before snapshotting.'); return; }
+  const ops    = getOpsNGN();
+  const gross  = getGrossNGN();
+  const spread = getSpreadNGN();
+  const net    = spread - ops;
+  const pctPay    = parseFloat(document.getElementById('ngn-pct-pay').value)    || 0;
+  const pctSave   = parseFloat(document.getElementById('ngn-pct-save').value)   || 0;
+  const pctInvest = parseFloat(document.getElementById('ngn-pct-invest').value) || 0;
+  const pay    = net > 0 ? net * pctPay    / 100 : 0;
+  const save   = net > 0 ? net * pctSave   / 100 : 0;
+  const invest = net > 0 ? net * pctInvest / 100 : 0;
+  const summary = ngnClients.map(c=>`${c.name}: ${fmtNGN(c.cashAmount)}${c.isMulti?' ('+c.months+'mo upfront)':''}`).join(' | ');
+  ngnLogs.unshift({ month, clientCount: ngnClients.length, summary, gross, spread, pay, save, invest });
+  document.getElementById('ngn-log-month').value = '';
+  renderNGNLogs(); persist();
+}
+
+function deleteNGNLog(i) { if (!confirm('Delete this snapshot?')) return; ngnLogs.splice(i,1); renderNGNLogs(); persist(); }
+
+function renderNGNLogs() {
+  const list   = document.getElementById('ngn-log-list');
+  const totRow = document.getElementById('ngn-log-total');
+  if (!ngnLogs.length) {
+    list.innerHTML = '<div class="empty-state">No months logged yet.</div>';
+    totRow.style.display = 'none'; return;
+  }
+  list.innerHTML = ngnLogs.map((l,i) => `
+    <div class="log-item">
+      <span style="color:var(--muted)">${l.month}</span>
+      <span title="${l.summary}" style="cursor:help; color:var(--text)">${l.clientCount} client${l.clientCount!==1?'s':''} <span style="color:var(--muted);font-size:10px">ℹ</span></span>
+      <span style="color:var(--accent); font-weight:500">${fmtNGN(l.gross)}</span>
+      <span style="color:var(--accent2)">${fmtNGN(l.spread)}</span>
+      <span style="color:var(--accent3)">${fmtNGN(l.pay)}</span>
+      <span style="color:var(--accent2); opacity:0.7">${fmtNGN(l.save)}</span>
+      <button class="del-btn" onclick="deleteNGNLog(${i})">×</button>
+    </div>`).join('');
+  const totR = ngnLogs.reduce((a,l)=>a+l.gross,0);
+  const totS = ngnLogs.reduce((a,l)=>a+l.spread,0);
+  const totP = ngnLogs.reduce((a,l)=>a+l.pay,0);
+  const totSv= ngnLogs.reduce((a,l)=>a+l.save,0);
+  const avgC = (ngnLogs.reduce((a,l)=>a+l.clientCount,0)/ngnLogs.length).toFixed(1);
+  document.getElementById('ngn-tot-clients').textContent = `avg ${avgC}/mo`;
+  document.getElementById('ngn-tot-revenue').textContent = fmtNGN(totR);
+  document.getElementById('ngn-tot-spread').textContent  = fmtNGN(totS);
+  document.getElementById('ngn-tot-pay').textContent     = fmtNGN(totP);
+  document.getElementById('ngn-tot-save').textContent    = fmtNGN(totSv);
+  totRow.style.display = 'grid';
+}
+
+function snapshotUSD() {
+  const month = document.getElementById('usd-log-month').value.trim();
+  if (!month)            { flash('usd-log-month'); return; }
+  if (!usdClients.length){ alert('Add at least one client before snapshotting.'); return; }
+  const ops    = getOpsUSD();
+  const gross  = getGrossUSD();
+  const spread = getSpreadUSD();
+  const net    = spread - ops;
+  const pctPay    = parseFloat(document.getElementById('usd-pct-pay').value)    || 0;
+  const pctSave   = parseFloat(document.getElementById('usd-pct-save').value)   || 0;
+  const pctInvest = parseFloat(document.getElementById('usd-pct-invest').value) || 0;
+  const pay    = net > 0 ? net * pctPay    / 100 : 0;
+  const save   = net > 0 ? net * pctSave   / 100 : 0;
+  const invest = net > 0 ? net * pctInvest / 100 : 0;
+  const typeMap = { blueprint:'Blueprint', online:'Online', session:'Sessions' };
+  const summary = usdClients.map(c=>`${c.name} (${typeMap[c.type]}): ${fmtUSD(c.cashAmount)}${c.isMulti?' '+c.months+'mo upfront':''} [${c.arrival}]`).join(' | ');
+  usdLogs.unshift({ month, clientCount: usdClients.length, summary, gross, spread, pay, save, invest });
+  document.getElementById('usd-log-month').value = '';
+  renderUSDLogs(); persist();
+}
+
+function deleteUSDLog(i) { if (!confirm('Delete this snapshot?')) return; usdLogs.splice(i,1); renderUSDLogs(); persist(); }
+
+function renderUSDLogs() {
+  const list   = document.getElementById('usd-log-list');
+  const totRow = document.getElementById('usd-log-total');
+  if (!usdLogs.length) {
+    list.innerHTML = '<div class="empty-state">No months logged yet.</div>';
+    totRow.style.display = 'none'; return;
+  }
+  list.innerHTML = usdLogs.map((l,i) => `
+    <div class="log-item">
+      <span style="color:var(--muted)">${l.month}</span>
+      <span title="${l.summary}" style="cursor:help; color:var(--text)">${l.clientCount} client${l.clientCount!==1?'s':''} <span style="color:var(--muted);font-size:10px">ℹ</span></span>
+      <span style="color:var(--blue-soft); font-weight:500">${fmtUSD(l.gross)}</span>
+      <span style="color:var(--accent2)">${fmtUSD(l.spread)}</span>
+      <span style="color:var(--accent3)">${fmtUSD(l.pay)}</span>
+      <span style="color:var(--accent2); opacity:0.7">${fmtUSD(l.invest)}</span>
+      <button class="del-btn" onclick="deleteUSDLog(${i})">×</button>
+    </div>`).join('');
+  const totR = usdLogs.reduce((a,l)=>a+l.gross,0);
+  const totS = usdLogs.reduce((a,l)=>a+l.spread,0);
+  const totP = usdLogs.reduce((a,l)=>a+l.pay,0);
+  const totI = usdLogs.reduce((a,l)=>a+l.invest,0);
+  const avgC = (usdLogs.reduce((a,l)=>a+l.clientCount,0)/usdLogs.length).toFixed(1);
+  document.getElementById('usd-tot-clients').textContent = `avg ${avgC}/mo`;
+  document.getElementById('usd-tot-revenue').textContent = fmtUSD(totR);
+  document.getElementById('usd-tot-spread').textContent  = fmtUSD(totS);
+  document.getElementById('usd-tot-pay').textContent     = fmtUSD(totP);
+  document.getElementById('usd-tot-save').textContent    = fmtUSD(totI);
+  totRow.style.display = 'grid';
+}
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+setNGNMode('single');
+setUSDMode('single');
+loadState();
+renderNGNRoster();
+renderUSDRoster();
+renderNGNLogs();
+renderUSDLogs();
+recalcNGN();
+recalcUSD();
+</script>
+</body>
+</html>
